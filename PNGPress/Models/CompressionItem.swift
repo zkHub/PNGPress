@@ -31,6 +31,7 @@ struct CompressionItem: Identifiable {
 }
 
 enum OutputMode: String, CaseIterable, Identifiable {
+    case archive
     case overwrite
     case directory
 
@@ -38,6 +39,7 @@ enum OutputMode: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
+        case .archive: "ZIP in original folder"
         case .overwrite: "Overwrite originals"
         case .directory: "Output to folder"
         }

@@ -11,6 +11,7 @@ enum CompressionError: LocalizedError {
     case invalidPNG
     case commandFailed(tool: String, status: Int32, output: String)
     case missingFileSize
+    case emptyArchive
 
     var errorDescription: String? {
         switch self {
@@ -20,6 +21,8 @@ enum CompressionError: LocalizedError {
             "\(tool) exited with status \(status). \(output)"
         case .missingFileSize:
             "Could not read the compressed file size."
+        case .emptyArchive:
+            "No compressed images were available to package."
         }
     }
 }
@@ -55,7 +58,7 @@ struct PNGCompressionService {
             switch outputMode {
             case .overwrite:
                 destinationDirectory = sourceURL.deletingLastPathComponent()
-            case .directory:
+            case .archive, .directory:
                 guard let outputDirectory else {
                     throw CocoaError(.fileNoSuchFile)
                 }
@@ -109,8 +112,7 @@ struct PNGCompressionService {
             } else {
                 destinationURL = Self.availableDestination(
                     named: sourceURL.lastPathComponent,
-                    in: destinationDirectory,
-                    sourceURL: sourceURL
+                    in: destinationDirectory
                 )
             }
 
@@ -134,6 +136,50 @@ struct PNGCompressionService {
                 pngquantMessage: pngquantMessage,
                 oxipngMessage: oxipngMessage
             )
+        }
+    }
+
+    func createArchive(
+        from directory: URL,
+        in destinationDirectory: URL
+    ) async throws -> URL {
+        try await runOffMain {
+            let fileManager = FileManager.default
+            let contents = try fileManager.contentsOfDirectory(
+                at: directory,
+                includingPropertiesForKeys: nil
+            )
+            guard !contents.isEmpty else {
+                throw CompressionError.emptyArchive
+            }
+
+            let destinationAccess = destinationDirectory.startAccessingSecurityScopedResource()
+            defer {
+                if destinationAccess {
+                    destinationDirectory.stopAccessingSecurityScopedResource()
+                }
+            }
+
+            let archiveURL = Self.availableDestination(
+                named: "PNGPress-Compressed.zip",
+                in: destinationDirectory
+            )
+            let temporaryArchiveURL = destinationDirectory
+                .appendingPathComponent(".pngpress-\(UUID().uuidString)")
+                .appendingPathExtension("zip")
+            defer { try? fileManager.removeItem(at: temporaryArchiveURL) }
+
+            _ = try Self.run(
+                executable: URL(fileURLWithPath: "/usr/bin/ditto"),
+                arguments: [
+                    "-c", "-k", "--norsrc",
+                    directory.path,
+                    temporaryArchiveURL.path
+                ],
+                name: "ditto"
+            )
+            try fileManager.moveItem(at: temporaryArchiveURL, to: archiveURL)
+            return archiveURL
         }
     }
 
@@ -182,14 +228,12 @@ struct PNGCompressionService {
 
     private static func availableDestination(
         named fileName: String,
-        in directory: URL,
-        sourceURL: URL
+        in directory: URL
     ) -> URL {
         let fileManager = FileManager.default
         let proposed = directory.appendingPathComponent(fileName)
 
-        if proposed.standardizedFileURL == sourceURL.standardizedFileURL
-            || !fileManager.fileExists(atPath: proposed.path) {
+        if !fileManager.fileExists(atPath: proposed.path) {
             return proposed
         }
 

@@ -32,5 +32,11 @@ pngquant --quality=70-90 --speed=1 --strip --force
 oxipng -o 4 --strip safe
 ```
 
-Each image is written to a temporary sibling file first. The source or final
-destination is changed only after both tools succeed.
+By default, compressed images are staged outside the source folder and packaged
+into `PNGPress-Compressed.zip` beside the first selected image. Existing source
+images are left unchanged. If that archive name already exists, PNGPress adds a
+numeric suffix instead of replacing it.
+
+The optional overwrite and output-folder modes remain available. Every image is
+written to a temporary file first; the source or final destination is changed
+only after both tools succeed.

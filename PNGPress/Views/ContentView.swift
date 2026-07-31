@@ -133,6 +133,12 @@ struct ContentView: View {
                     }
                     .pickerStyle(.radioGroup)
 
+                    if model.outputMode == .archive {
+                        Text("Packages all compressed PNGs into one ZIP next to the first source image. Originals stay unchanged.")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+
                     if model.outputMode == .directory {
                         Button("Choose Output Folder…") {
                             model.chooseOutputDirectory()

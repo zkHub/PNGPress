@@ -20,6 +20,7 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
+		58D280C7301CA79F000FB3BB /* README.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = README.md; sourceTree = "<group>"; };
 		B00000000000000000000001 /* PNGPressApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PNGPressApp.swift; sourceTree = "<group>"; };
 		B00000000000000000000002 /* CompressionItem.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CompressionItem.swift; sourceTree = "<group>"; };
 		B00000000000000000000003 /* ToolLocator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ToolLocator.swift; sourceTree = "<group>"; };
@@ -47,6 +48,7 @@
 		D00000000000000000000001 = {
 			isa = PBXGroup;
 			children = (
+				58D280C7301CA79F000FB3BB /* README.md */,
 				D00000000000000000000002 /* PNGPress */,
 			);
 			sourceTree = "<group>";

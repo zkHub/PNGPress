@@ -5,7 +5,7 @@ import UniformTypeIdentifiers
 @MainActor
 final class CompressionViewModel: ObservableObject {
     @Published var items: [CompressionItem] = []
-    @Published var outputMode: OutputMode = .overwrite
+    @Published var outputMode: OutputMode = .archive
     @Published var outputDirectory: URL?
     @Published var toolStatus = ToolStatus(pngquantURL: nil, oxipngURL: nil)
     @Published var isCheckingTools = false
@@ -25,7 +25,7 @@ final class CompressionViewModel: ObservableObject {
         !items.isEmpty
             && toolStatus.isReady
             && !isCompressing
-            && (outputMode == .overwrite || outputDirectory != nil)
+            && (outputMode != .directory || outputDirectory != nil)
     }
 
     var totalOriginalBytes: Int64 {
@@ -131,6 +131,31 @@ final class CompressionViewModel: ObservableObject {
         isCompressing = true
         completedCount = 0
 
+        let selectedOutputMode = outputMode
+        let archiveStagingDirectory: URL?
+        if selectedOutputMode == .archive {
+            let stagingDirectory = FileManager.default.temporaryDirectory
+                .appendingPathComponent("PNGPress Compressed-\(UUID().uuidString)", isDirectory: true)
+            do {
+                try FileManager.default.createDirectory(
+                    at: stagingDirectory,
+                    withIntermediateDirectories: true
+                )
+                archiveStagingDirectory = stagingDirectory
+            } catch {
+                appendLog("Could not prepare archive: \(error.localizedDescription)")
+                isCompressing = false
+                return
+            }
+        } else {
+            archiveStagingDirectory = nil
+        }
+        defer {
+            if let archiveStagingDirectory {
+                try? FileManager.default.removeItem(at: archiveStagingDirectory)
+            }
+        }
+
         for index in items.indices {
             if let values = try? items[index].sourceURL.resourceValues(forKeys: [.fileSizeKey]),
                let size = values.fileSize {
@@ -143,22 +168,29 @@ final class CompressionViewModel: ObservableObject {
 
         appendLog("Compression started with quality 70–90, speed 1, and OxiPNG level 4.")
 
+        var succeededIndices: [Int] = []
+
         for index in items.indices {
             let item = items[index]
             items[index].status = .compressing
             do {
                 let result = try await compressionService.compress(
                     sourceURL: item.sourceURL,
-                    outputMode: outputMode,
-                    outputDirectory: outputDirectory,
+                    outputMode: selectedOutputMode,
+                    outputDirectory: archiveStagingDirectory ?? outputDirectory,
                     tools: toolStatus
                 )
                 items[index].compressedBytes = result.compressedBytes
                 items[index].outputURL = result.outputURL
                 items[index].status = .succeeded
-                appendLog(
-                    "Compressed \(item.sourceURL.lastPathComponent) → \(result.outputURL.path)."
-                )
+                succeededIndices.append(index)
+                if selectedOutputMode == .archive {
+                    appendLog("Compressed \(item.sourceURL.lastPathComponent) for the ZIP archive.")
+                } else {
+                    appendLog(
+                        "Compressed \(item.sourceURL.lastPathComponent) → \(result.outputURL.path)."
+                    )
+                }
                 if !result.pngquantMessage.isEmpty {
                     appendLog("pngquant: \(result.pngquantMessage)")
                 }
@@ -171,6 +203,27 @@ final class CompressionViewModel: ObservableObject {
                 appendLog("Failed \(item.sourceURL.lastPathComponent): \(message)")
             }
             completedCount += 1
+        }
+
+        if let archiveStagingDirectory, !succeededIndices.isEmpty {
+            let originalDirectory = items[0].sourceURL.deletingLastPathComponent()
+            do {
+                let archiveURL = try await compressionService.createArchive(
+                    from: archiveStagingDirectory,
+                    in: originalDirectory
+                )
+                for index in succeededIndices {
+                    items[index].outputURL = archiveURL
+                }
+                appendLog("Created ZIP archive → \(archiveURL.path).")
+            } catch {
+                for index in succeededIndices {
+                    items[index].status = .failed(error.localizedDescription)
+                    items[index].compressedBytes = nil
+                    items[index].outputURL = nil
+                }
+                appendLog("Failed to create ZIP archive: \(error.localizedDescription)")
+            }
         }
 
         isCompressing = false
