@@ -216,6 +216,9 @@ final class CompressionViewModel: ObservableObject {
                     items[index].outputURL = archiveURL
                 }
                 appendLog("Created ZIP archive → \(archiveURL.path).")
+                if !NSWorkspace.shared.open(archiveURL) {
+                    appendLog("Could not open ZIP archive automatically.")
+                }
             } catch {
                 for index in succeededIndices {
                     items[index].status = .failed(error.localizedDescription)
