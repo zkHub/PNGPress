@@ -166,7 +166,7 @@ final class CompressionViewModel: ObservableObject {
             items[index].outputURL = nil
         }
 
-        appendLog("Compression started with quality 70–90, speed 1, and OxiPNG level 4.")
+        appendLog("Compression started with quality 65–90, speed 1, and OxiPNG level 4.")
 
         var succeededIndices: [Int] = []
 

@@ -28,9 +28,12 @@ project resources.
 ## Compression pipeline
 
 ```text
-pngquant --quality=70-90 --speed=1 --strip --force
+pngquant --quality=65-90 --speed=1 --strip --force
 oxipng -o 4 --strip safe
 ```
+
+If pngquant cannot keep an image at or above quality 65 (exit status 99),
+PNGPress preserves its colors and applies lossless OxiPNG optimization instead.
 
 By default, compressed images are staged outside the source folder and packaged
 into `PNGPress-Compressed.zip` beside the first selected image. Existing source
@@ -39,4 +42,4 @@ numeric suffix instead of replacing it.
 
 The optional overwrite and output-folder modes remain available. Every image is
 written to a temporary file first; the source or final destination is changed
-only after both tools succeed.
+only after the compression pipeline completes successfully.

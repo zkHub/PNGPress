@@ -83,18 +83,28 @@ struct PNGCompressionService {
                 .appendingPathExtension("png")
             defer { try? fileManager.removeItem(at: temporaryURL) }
 
-            let pngquantMessage = try Self.run(
-                executable: pngquantURL,
-                arguments: [
-                    "--quality=70-90",
-                    "--speed=1",
-                    "--strip",
-                    "--force",
-                    "--output", temporaryURL.path,
-                    sourceURL.path
-                ],
-                name: "pngquant"
-            )
+            let pngquantMessage: String
+            do {
+                pngquantMessage = try Self.run(
+                    executable: pngquantURL,
+                    arguments: [
+                        "--quality=65-90",
+                        "--speed=1",
+                        "--strip",
+                        "--force",
+                        "--output", temporaryURL.path,
+                        sourceURL.path
+                    ],
+                    name: "pngquant"
+                )
+            } catch CompressionError.commandFailed(let tool, let status, _)
+                where tool == "pngquant" && status == 99 {
+                if fileManager.fileExists(atPath: temporaryURL.path) {
+                    try fileManager.removeItem(at: temporaryURL)
+                }
+                try fileManager.copyItem(at: sourceURL, to: temporaryURL)
+                pngquantMessage = "Color quantization was skipped because it would fall below quality 65; applied lossless OxiPNG only."
+            }
 
             let oxipngMessage = try Self.run(
                 executable: oxipngURL,

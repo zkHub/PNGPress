@@ -156,7 +156,7 @@ struct ContentView: View {
 
             GroupBox("Parameters") {
                 Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 7) {
-                    parameterRow("Quality", "70–90")
+                    parameterRow("Quality", "65–90")
                     parameterRow("Speed", "1")
                     parameterRow("Metadata", "Strip")
                     parameterRow("OxiPNG", "Level 4")
